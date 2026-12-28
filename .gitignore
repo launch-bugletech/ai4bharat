@@ -1,0 +1,42 @@
+# Python environments
+.venv/
+venv/
+env/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
+
+# IDE settings
+.vscode/
+.idea/
+
+# Local model download caches
+.cache/
+model_cache/
+models_cache/
+huggingface_cache/
+whisper_cache/
+
+# Temporary files and logs
+*.tmp
+*.temp
+*.swp
+*~
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,5 @@
+# Optional local IndicTTS CLI dependencies.
+# Includes the primary STT/TTS runtime requirements.
+-r requirements.txt
+
+coqui-tts==0.29.0
