@@ -1,0 +1,2 @@
+IndicTTS/gu/hifigan/best_model.pth filter=lfs diff=lfs merge=lfs -text
+IndicTTS/gu/fastpitch/best_model.pth filter=lfs diff=lfs merge=lfs -text
