@@ -1,0 +1,77 @@
+# OpenWebUI is not defined here. Join it to the akuntha-voice network, or
+# configure a separate private connection to these services. No host ports are
+# published by this file.
+services:
+  stt:
+    build:
+      context: .
+      dockerfile: Dockerfile.stt
+    environment:
+      STT_HOST: "0.0.0.0"
+      STT_PORT: "5056"
+      STT_WHISPER_MODEL: ${STT_WHISPER_MODEL:-small}
+      STT_API_KEY: ${STT_API_KEY:?Set STT_API_KEY in .env or the shell}
+      # Fallback stays off unless explicitly enabled with a reachable gateway.
+      SARVAM_FALLBACK_ENABLED: ${SARVAM_FALLBACK_ENABLED:-false}
+      SARVAM_GATEWAY_URL: ${SARVAM_GATEWAY_URL:-}
+      SARVAM_GATEWAY_API_KEY: ${SARVAM_GATEWAY_API_KEY:-}
+      GATEWAY_API_KEY: ${GATEWAY_API_KEY:-}
+      SARVAM_STT_FALLBACK_TIMEOUT_SECONDS: ${SARVAM_STT_FALLBACK_TIMEOUT_SECONDS:-100}
+    volumes:
+      # Host IndicConformer/assets -> container /app/IndicConformer/assets.
+      # Read-only; the host directory and its files must be readable by UID 10001.
+      - type: bind
+        source: ${INDICCONFORMER_ASSETS_DIR:?Set this to the existing IndicConformer/assets path}
+        target: /app/IndicConformer/assets
+        read_only: true
+        bind:
+          create_host_path: false
+      # Source is the Hugging Face cache parent containing hub/, not hub itself.
+      # Mounted at HF_HOME so the model resolves under /models/huggingface/hub/.
+      # Local-only model loading requires readable cache files; this mount does
+      # not require host cache write permission for model downloads.
+      - type: bind
+        source: ${WHISPER_CACHE_DIR:?Set this to the existing Hugging Face cache root}
+        target: /models/huggingface
+        bind:
+          create_host_path: false
+    expose:
+      - "5056"
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - akuntha-voice
+
+  tts:
+    build:
+      context: .
+      dockerfile: Dockerfile.tts
+    environment:
+      TTS_HOST: "0.0.0.0"
+      TTS_PORT: "5055"
+      TTS_API_KEY: ${TTS_API_KEY:?Set TTS_API_KEY in .env or the shell}
+      EDGE_TTS_TIMEOUT_SECONDS: ${EDGE_TTS_TIMEOUT_SECONDS:-45}
+      # Fallback defaults off. When enabled, configure a reachable gateway URL
+      # and valid key; 127.0.0.1 inside this service refers to this container.
+      SARVAM_FALLBACK_ENABLED: ${SARVAM_FALLBACK_ENABLED:-false}
+      SARVAM_GATEWAY_URL: ${SARVAM_GATEWAY_URL:-}
+      SARVAM_GATEWAY_API_KEY: ${SARVAM_GATEWAY_API_KEY:-}
+      GATEWAY_API_KEY: ${GATEWAY_API_KEY:-}
+      SARVAM_TTS_FALLBACK_TIMEOUT_SECONDS: ${SARVAM_TTS_FALLBACK_TIMEOUT_SECONDS:-135}
+    expose:
+      - "5055"
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - akuntha-voice
+
+networks:
+  akuntha-voice:
+    name: akuntha-voice
+    driver: bridge

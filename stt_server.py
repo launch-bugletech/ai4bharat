@@ -82,7 +82,11 @@ def _load_models(whisper_model: str):
     """Load model instances once at process startup; disallow HF downloads."""
     from faster_whisper import WhisperModel
 
-    indic = test_stt.load_local_model(test_stt.LOCAL_MODEL_DIR)
+    indic = test_stt.load_local_model(
+        test_stt.LOCAL_MODEL_DIR,
+        rnnt_languages=ALLOWED_INDIC_LANGUAGES,
+        intra_op_num_threads=1,
+    )
     whisper = WhisperModel(
         whisper_model,
         device="cpu",

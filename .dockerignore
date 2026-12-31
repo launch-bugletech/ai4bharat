@@ -1,0 +1,66 @@
+# Version-control data
+.git/
+**/.git/
+
+# Python environments, bytecode, and test caches
+.venv/
+venv/
+env/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+**/.pytest_cache/
+.mypy_cache/
+**/.mypy_cache/
+.ruff_cache/
+**/.ruff_cache/
+.tox/
+
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+
+# IDE and operating-system files
+.vscode/
+**/.vscode/
+.idea/
+**/.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Hugging Face and other downloaded model caches
+.cache/
+**/.cache/
+huggingface_cache/
+model_cache/
+models_cache/
+whisper_cache/
+
+# Model weights are supplied as runtime mounts, not build inputs
+IndicConformer/assets/
+IndicTTS/
+
+# Local datasets and generated audio
+/data/
+/dataset/
+/datasets/
+*.wav
+*.mp3
+*.ogg
+*.flac
+*.webm
+*.m4a
+
+# Logs, temporary files, and build artifacts
+*.log
+*.tmp
+*.temp
+*.swp
+*~
+build/
+dist/
+*.egg-info/
+**/*.egg-info/

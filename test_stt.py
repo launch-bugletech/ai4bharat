@@ -224,7 +224,20 @@ def run_auto_stt_loaded(
     return best_indic, provider, text
 
 
-def load_local_model(model_dir: Path):
+def load_local_model(
+    model_dir: Path,
+    rnnt_languages: tuple[str, ...] | None = None,
+    intra_op_num_threads: int | None = None,
+):
+    if rnnt_languages is not None:
+        rnnt_languages = tuple(dict.fromkeys(rnnt_languages))
+        unsupported = sorted(set(rnnt_languages) - set(SUPPORTED_LANGUAGES))
+        if unsupported:
+            raise ValueError(
+                f"Unsupported RNNT language head(s): {', '.join(unsupported)}. "
+                f"Supported languages: {', '.join(SUPPORTED_LANGUAGES)}."
+            )
+
     config_path = model_dir / "config.json"
     model_file = model_dir / "model_onnx.py"
     if not config_path.is_file() or not model_file.is_file():
@@ -243,7 +256,11 @@ def load_local_model(model_dir: Path):
     cfg_data.setdefault("FRAME_DURATION_MS", DEFAULT_FRAME_DURATION_MS)
 
     config = IndicASRConfig(ts_folder=model_dir_str, **cfg_data)
-    model = IndicASRModel(config)
+    model = IndicASRModel(
+        config,
+        rnnt_languages=rnnt_languages,
+        intra_op_num_threads=intra_op_num_threads,
+    )
     model.eval()
     return model
 

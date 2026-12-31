@@ -6,6 +6,14 @@ import json
 import onnxruntime as ort
 from huggingface_hub import snapshot_download
 
+RNNT_LANGUAGES = (
+    'as', 'bn', 'brx', 'doi', 'gu', 'hi', 'kn', 'kok', 'ks', 'mai', 'ml',
+    'mni', 'mr', 'ne', 'or', 'pa', 'sa', 'sat', 'sd', 'ta', 'te', 'ur',
+)
+SHARED_ONNX_MODELS = (
+    'encoder', 'ctc_decoder', 'rnnt_decoder', 'joint_enc', 'joint_pred', 'joint_pre_net',
+)
+
 class IndicASRConfig(PretrainedConfig):
     model_type = "iasr"
     
@@ -31,19 +39,48 @@ class IndicASRConfig(PretrainedConfig):
 class IndicASRModel(PreTrainedModel):
     config_class = IndicASRConfig
 
-    def __init__(self, config):
+    def __init__(self, config, rnnt_languages=None, intra_op_num_threads=None):
         super().__init__(config)
+
+        if intra_op_num_threads is not None and (
+            not isinstance(intra_op_num_threads, int)
+            or isinstance(intra_op_num_threads, bool)
+            or intra_op_num_threads < 0
+        ):
+            raise ValueError("intra_op_num_threads must be a non-negative integer or None.")
+
+        if rnnt_languages is None:
+            rnnt_languages = RNNT_LANGUAGES
+        else:
+            rnnt_languages = tuple(dict.fromkeys(rnnt_languages))
+            unsupported = sorted(set(rnnt_languages) - set(RNNT_LANGUAGES))
+            if unsupported:
+                raise ValueError(
+                    f"Unsupported RNNT language head(s): {', '.join(unsupported)}. "
+                    f"Supported languages: {', '.join(RNNT_LANGUAGES)}."
+                )
+        self.rnnt_languages = frozenset(rnnt_languages)
         
         # Load model components
         self.models = {}
-        names = ['encoder', 'ctc_decoder', 'rnnt_decoder', 'joint_enc', 'joint_pred', 'joint_pre_net'] + [f'joint_post_net_{z}' for z in ['as', 'bn', 'brx', 'doi', 'gu', 'hi', 'kn', 'kok', 'ks', 'mai', 'ml', 'mni', 'mr', 'ne', 'or', 'pa', 'sa', 'sat', 'sd', 'ta', 'te', 'ur']]
-        self.models = {}
+        names = [*SHARED_ONNX_MODELS, *(f'joint_post_net_{lang}' for lang in RNNT_LANGUAGES if lang in self.rnnt_languages)]
         self.d = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
         self.models['preprocessor'] = torch.jit.load(f'{config.ts_folder}/assets/preprocessor.ts', map_location=self.d)
+        session_options = None
+        if intra_op_num_threads is not None:
+            session_options = ort.SessionOptions()
+            session_options.intra_op_num_threads = intra_op_num_threads
         for n in names:
             component_name = f'{config.ts_folder}/assets/{n}.onnx'
             if os.path.exists(config.ts_folder):
-                self.models[n] = ort.InferenceSession(component_name, providers = ['CUDAExecutionProvider', 'CPUExecutionProvider'] if torch.cuda.is_available() else ['CPUExecutionProvider'])
+                session_kwargs = {}
+                if session_options is not None:
+                    session_kwargs['sess_options'] = session_options
+                self.models[n] = ort.InferenceSession(
+                    component_name,
+                    providers=['CUDAExecutionProvider', 'CPUExecutionProvider'] if torch.cuda.is_available() else ['CPUExecutionProvider'],
+                    **session_kwargs,
+                )
             else:
                 self.models[n] = None   
                 print('Failed to load', component_name)
@@ -144,6 +181,15 @@ class IndicASRModel(PreTrainedModel):
         return results if _type == 'c' else results_word
         
     def _rnnt_decode(self, encoder_outputs, encoded_lengths, lang):    
+        if lang not in RNNT_LANGUAGES:
+            raise ValueError(
+                f"Unsupported RNNT language '{lang}'. Supported languages: {', '.join(RNNT_LANGUAGES)}."
+            )
+        if lang not in self.rnnt_languages:
+            raise ValueError(
+                f"RNNT language head '{lang}' was not loaded. "
+                f"Loaded heads: {', '.join(sorted(self.rnnt_languages)) or 'none'}."
+            )
         joint_enc = self.models['joint_enc'].run(['output'], {'input': encoder_outputs.transpose(0, 2, 1)})[0]
         joint_enc = torch.from_numpy(joint_enc)
         # Initialize hypothesis with SOS token
